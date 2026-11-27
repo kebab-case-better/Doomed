@@ -22,10 +22,11 @@ struct SettingsView: View {
 
                 Section {
                     Toggle("Masquer les Shorts", isOn: $model.settings.hideShorts)
+                    Toggle("Lecture en arrière-plan", isOn: $model.settings.backgroundPlay)
                 } header: {
                     Text("YouTube")
                 } footer: {
-                    Text("Un lien Short s'ouvre dans le lecteur classique.")
+                    Text("Un lien Short s'ouvre dans le lecteur classique. En arrière-plan, le son continue quand tu quittes l'app ou verrouilles l'écran ; une vidéo en plein écran passe en image dans l'image.")
                 }
 
                 Section {

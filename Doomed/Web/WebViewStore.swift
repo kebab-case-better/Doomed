@@ -41,6 +41,10 @@ final class WebViewStore: NSObject, ObservableObject {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .default() // keeps the login between launches
         config.allowsInlineMediaPlayback = true
+        // Picture in Picture: a fullscreen video shrinks into a floating
+        // window when you leave the app (needs the "audio" background mode).
+        config.allowsPictureInPictureMediaPlayback = true
+        config.allowsAirPlayForMediaPlayback = true
         // Look like mobile Safari so sites serve their normal mobile web version.
         config.applicationNameForUserAgent = "Version/17.0 Mobile/15E148 Safari/604.1"
 

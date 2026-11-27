@@ -19,7 +19,8 @@
     hideExplore: true,
     hideHomeFeed: false,
     hideShorts: true,
-    blockAds: true
+    blockAds: true,
+    backgroundPlay: true
   };
 
   var IG_INBOX = 'https://www.instagram.com/direct/inbox/';
@@ -311,6 +312,61 @@
     };
   }
 
+  /**
+   * Keeps YouTube playing when the app goes to the background / screen locks.
+   * - The page always believes it is visible (YouTube pauses hidden pages).
+   * - The app calls __doomedWillBackground / __doomedDidBackground around the
+   *   transition; if a video was playing, it is resumed after iOS paused it.
+   */
+  function installBackgroundPlay(win, doc) {
+    function always(name, value) {
+      try {
+        Object.defineProperty(doc, name, { configurable: true, get: function () { return value; } });
+      } catch (e) { /* ignore */ }
+    }
+    always('hidden', false);
+    always('webkitHidden', false);
+    always('visibilityState', 'visible');
+    always('webkitVisibilityState', 'visible');
+
+    ['visibilitychange', 'webkitvisibilitychange'].forEach(function (type) {
+      var swallow = function (e) { e.stopImmediatePropagation(); };
+      win.addEventListener(type, swallow, true);
+      doc.addEventListener(type, swallow, true);
+    });
+
+    var resumeVideo = null;
+
+    function playingVideo() {
+      var videos = doc.querySelectorAll('video');
+      for (var i = 0; i < videos.length; i++) {
+        var v = videos[i];
+        if (!v.paused && !v.ended && v.readyState > 2) return v;
+      }
+      return null;
+    }
+
+    win.__doomedWillBackground = function () {
+      resumeVideo = playingVideo();
+      // Best effort: WebKit may refuse PiP without a tap; audio keeps playing anyway.
+      if (resumeVideo && resumeVideo.webkitSupportsPresentationMode &&
+          resumeVideo.webkitSupportsPresentationMode('picture-in-picture') &&
+          resumeVideo.webkitPresentationMode === 'inline') {
+        try { resumeVideo.webkitSetPresentationMode('picture-in-picture'); } catch (e) { /* ignore */ }
+      }
+    };
+    win.__doomedDidBackground = function () {
+      if (!resumeVideo || !resumeVideo.paused) return;
+      try {
+        var p = resumeVideo.play();
+        if (p && p.catch) p.catch(function () { /* ignore */ });
+      } catch (e) { /* ignore */ }
+    };
+    win.__doomedDidForeground = function () {
+      resumeVideo = null;
+    };
+  }
+
   function install(win, rawCfg) {
     var cfg = withDefaults(rawCfg);
     var doc = win.document;
@@ -318,6 +374,7 @@
     if (!site) return;
 
     if (site === 'youtube' && cfg.blockAds) installYouTubeAdPruning(win);
+    if (site === 'youtube' && cfg.backgroundPlay) installBackgroundPlay(win, doc);
 
     function enforce() {
       var target = decide(win.location.href, cfg);
